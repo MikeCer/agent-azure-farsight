@@ -290,7 +290,7 @@ Inspect `collection_scope` and `data_gaps`; omitted evidence was not assessed.
 | --- | --- |
 | Endpoints | `GET /deviceManagement/deviceHealthScripts`; `GET /deviceManagement/deviceHealthScripts/{id}/deviceRunStates`; `GET /deviceManagement/deviceManagementScripts`; `GET /deviceManagement/deviceManagementScripts/{id}/deviceRunStates` |
 | API version | `beta` |
-| Permissions | `DeviceManagementConfiguration.Read.All`, `DeviceManagementManagedDevices.Read.All` |
+| Permissions | `DeviceManagementScripts.Read.All` for script and remediation run states; related device and configuration data uses `DeviceManagementManagedDevices.Read.All` and `DeviceManagementConfiguration.Read.All`. |
 | Request | Lists scripts/remediations up to `max_policy_objects`, then best-effort filters run states by managed-device id, Entra device id, and deviceName field variants. |
 | Retrieved information | Script/remediation run result, state/status, error-like fields, parent script/remediation id/display name |
 | Output mapping | `signals.management.remediation_script_states` |

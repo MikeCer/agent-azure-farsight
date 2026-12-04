@@ -91,7 +91,8 @@ Required and optional Microsoft Graph application permissions:
 | Permission | Required | Used for |
 | --- | --- | --- |
 | `DeviceManagementManagedDevices.Read.All` | Yes | Managed-device lookup/detail, health details, device action history, restart/shutdown actions, Windows update joins, Endpoint Analytics joins. |
-| `DeviceManagementConfiguration.Read.All` | Yes | Compliance/configuration policy states, setting states, Windows protection state, endpoint security intent states, scripts, and proactive remediation run states. |
+| `DeviceManagementConfiguration.Read.All` | Yes | Compliance/configuration policy states, setting states, Windows protection state, and endpoint security intent states. |
+| `DeviceManagementScripts.Read.All` | Yes | Intune management and device health script definitions, including content, and per-device script and remediation run states. |
 | `DeviceManagementApps.Read.All` | Yes | App install status reports and detected app inventory. |
 | `DeviceManagementServiceConfig.Read.All` | Yes | Endpoint Analytics data and Autopilot identity/service configuration data. |
 | `User.Read.All` | Recommended | User-scoped Intune troubleshooting events under `/users/{userId}/deviceManagementTroubleshootingEvents` when required by tenant policy. |

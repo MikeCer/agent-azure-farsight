@@ -226,6 +226,7 @@ The app registration or managed identity should have the Intune/Microsoft Graph 
 
 - `DeviceManagementManagedDevices.Read.All`
 - `DeviceManagementConfiguration.Read.All`
+- `DeviceManagementScripts.Read.All`
 - `DeviceManagementApps.Read.All`
 - `DeviceManagementServiceConfig.Read.All`
 - `User.Read.All` or equivalent read permission when collecting user-scoped Intune troubleshooting events

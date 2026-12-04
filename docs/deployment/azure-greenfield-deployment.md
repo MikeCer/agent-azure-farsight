@@ -329,17 +329,18 @@ azd up
 Important notes after SRE deploy:
 
 - Keep SRE Agent env/region separate from FarSight core env if required.
-- For `INTUNE_DIAGNOSTICS_AUTH_MODE=managed-identity`, grant Graph app permissions:
+- For `INTUNE_DIAGNOSTICS_AUTH_MODE=managed-identity`, grant Graph app permissions from `src/sre-agent/agent`:
 
 ```bash
 MI_CLIENT_ID="<sre-mi-client-id>" \
-./src/sre-agent/scripts/grant-intune-permissions.sh
+../scripts/grant-intune-permissions.sh
 ```
+
+The script includes `DeviceManagementScripts.Read.All` (application role `c7a5be92-2b3d-4540-8a67-c96dcaae8b43`). This permission requires admin consent and allows reading Intune script definitions, including their contents, and remediation run states. The script resolves Microsoft Graph in the current tenant and skips existing assignments. Run it once for each identity, passing its client ID rather than its service principal object ID.
 
 - Use content dry run before upload:
 
 ```bash
-cd src/sre-agent/agent
 python3 deploy.py --dry-run
 ```
 

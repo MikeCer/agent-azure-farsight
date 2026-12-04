@@ -33,6 +33,7 @@ GRAPH_APP_ID="00000003-0000-0000-c000-000000000000"
 PERMISSIONS=(
   "DeviceManagementManagedDevices.Read.All"
   "DeviceManagementConfiguration.Read.All"
+  "DeviceManagementScripts.Read.All"
   "DeviceManagementApps.Read.All"
   "DeviceManagementServiceConfig.Read.All"
   "User.Read.All"
