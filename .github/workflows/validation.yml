@@ -85,21 +85,18 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Guarded Pester validation
+      - name: Pester validation
         shell: pwsh
         run: |
-          if (-not (Get-Command pwsh -ErrorAction SilentlyContinue)) {
-            Write-Host "PowerShell is unavailable; skipping early skeleton Pester placeholder."
-            exit 0
+          $ErrorActionPreference = 'Stop'
+          $pesterVersion = '5.7.1'
+          if (-not (Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -eq [version]$pesterVersion })) {
+            Install-Module -Name Pester -RequiredVersion $pesterVersion -Scope CurrentUser -Force
           }
-          if (-not (Get-Module -ListAvailable -Name Pester)) {
-            Write-Host "Pester is not installed; future module tests will run here once tooling is adopted."
-            exit 0
-          }
-          $tests = Get-ChildItem -Path . -Recurse -Filter "*.Tests.ps1" -ErrorAction SilentlyContinue
-          if (-not $tests) {
-            Write-Host "No Pester tests yet. Planned scope: module validation, allowlists, redaction, output envelopes."
-            exit 0
+          Import-Module Pester -RequiredVersion $pesterVersion
+          $tests = @(Get-ChildItem -Path . -Recurse -Filter "*.Tests.ps1")
+          if ($tests.Count -eq 0) {
+            throw "No Pester test files found."
           }
           Invoke-Pester -Path $tests.FullName -CI
 

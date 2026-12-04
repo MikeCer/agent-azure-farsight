@@ -6,6 +6,8 @@
 
 The module must not become arbitrary filesystem collection. It should let the agent request a target machine, an application profile, an approved log folder, filters, and time/size bounds, then return a structured summary plus a ZIP artifact containing only approved, redacted log files.
 
+The current implementation does not yet meet the redaction goal: `Pwd` values can remain in ZIPs and redaction counts can be incorrect. A shared redaction workflow is not implemented.
+
 ## Relationship to existing modules
 
 `Get-AppLogBundle` already exists as an early V1 skeleton for bounded allowlisted log bundles. `Get-AppLogBundle` should either replace that skeleton or become its production-grade successor. The new module differs by requiring a fuller contract:
@@ -52,7 +54,7 @@ The module must not become arbitrary filesystem collection. It should let the ag
 | Schema path | `Get-AppLogBundle/input.schema.json` |
 | Default timeout | 180 seconds |
 | Default max artifact bytes | 52,428,800 bytes (50 MB) or lower per app profile |
-| Artifact kind | `application-log-zip` |
+| Artifact kind | `app-log-bundle` |
 | Artifact content type | `application/zip` |
 
 ## Input contract
@@ -256,7 +258,7 @@ Artifact metadata:
 ```json
 {
   "artifactId": "application-logs-<jobId>",
-  "kind": "application-log-zip",
+  "kind": "app-log-bundle",
   "name": "<jobId>-application-logs.zip",
   "localPath": "<collector artifact path>",
   "sha256": "<zip sha256>",
@@ -396,7 +398,7 @@ The SRE tool wrapper and gateway should pass enough structured evidence for AGT 
 - Add AGT policy rule permitting the module only for approved app profiles.
 - Add module manifest fragment and package it into the collector manifest.
 - Ensure artifact retrieval supports `application/zip` metadata. Full content retrieval may remain metadata-only if ZIP exceeds content preview caps.
-- Admin console job detail should show artifact kind `application-log-zip` and size.
+- Admin console job detail should show artifact kind `app-log-bundle` and size.
 
 ## Files to add
 

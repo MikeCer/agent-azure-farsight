@@ -4,14 +4,14 @@ Collects a bounded, redacted ZIP artifact of custom application logs from an app
 
 ## Status
 
-Production-grade implementation. Requires `app-profiles.json` (copy and customise `app-profiles.sample.json`) with production application roots deployed as part of the collector package.
+Implemented module with known redaction limitations described below. Requires `app-profiles.json` (copy and customise `app-profiles.sample.json`) with production application roots deployed as part of the collector package.
 
 ## Contract
 
 - Entrypoint: `Get-AppLogBundle.ps1`
 - Input: JSON matching `input.schema.json`
-- Output: FarSight module result envelope with a `application-log-zip` artifact containing matched log files and `manifest.json`
-- Artifact kind: `application-log-zip` / `application-log-manifest` (dry-run mode)
+- Output: FarSight module result envelope with an `app-log-bundle` ZIP artifact containing matched log files and `manifest.json`
+- Artifact kind: `app-log-bundle` / `app-log-bundle-manifest` (dry-run mode)
 
 ## Parameters
 
@@ -38,5 +38,5 @@ Copy `app-profiles.sample.json` to `app-profiles.json` and populate `allowedLogR
 - UNC paths, drive roots, and path traversal sequences are rejected before any I/O.
 - Reparse points and symlinks are skipped.
 - Binary files are excluded unless the app profile sets `allowBinaryFiles: true`.
-- Known secret patterns are redacted from text files before packaging.
+- Existing redaction is incomplete: connection-string `Pwd` values can remain in ZIPs, and redaction counts can be incorrect. Do not rely on it to remove all secrets.
 - The staging folder is cleaned up after ZIP creation and on failure.

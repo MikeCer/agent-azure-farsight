@@ -14,6 +14,8 @@ Modules are the only executable diagnostic surface on endpoints. The current cat
 | `Get-ServiceStatusSnapshot` | Bounded Windows service inventory with runtime status | Low | Built-in implemented module |
 | `Get-AppDiskEvidence` | Sample read-only disk evidence for an allowlisted app profile | Low | Extension sample |
 
+`Get-AppLogBundle` uses artifact kinds `app-log-bundle` for ZIPs and `app-log-bundle-manifest` for manifest-only runs. Its existing redaction is incomplete: connection-string `Pwd` values can remain in collected ZIPs, redaction counts can be incorrect, and failure envelopes omit specific path findings. Do not rely on this module to remove all secrets. A shared redaction workflow has not yet been implemented.
+
 ## Module contract
 
 Each module must provide:

@@ -23,9 +23,11 @@ For end-to-end lab validation, follow [Set up a FarSight test lab in Azure](setu
 
 Add unit, integration, schema, and policy tests for any new behavior. Extension modules require validation, redaction, timeout, and failure-path coverage.
 
+The PowerShell module suite runs on Ubuntu with PowerShell 7 and Pester 5.7.1. `Get-AppLogBundle` tests use an isolated temporary app profile and approved root rather than Windows `ProgramData`. This exercises portable collection and path validation but does not replace Windows endpoint testing of native filesystem, ACL, reparse-point, and Windows-specific diagnostic behavior.
+
 ## CI/CD
 
-CI should validate Markdown links, schema consistency, OpenAPI compatibility, policy examples, and test suites where practical.
+CI installs Pester 5.7.1 when necessary and fails if no Pester tests are found. CI should also validate Markdown links, schema consistency, OpenAPI compatibility, policy examples, and other test suites where practical.
 
 ## Release process
 
@@ -33,4 +35,7 @@ Document module manifest changes, schema changes, rollout ring, approval require
 
 ## Known gaps
 
+- Four Pester test files remain skipped placeholders until their module coverage is implemented.
+- Five `Get-AppLogBundle` regression tests are skipped for known missing path findings, inaccurate redaction counts, and unredacted `Pwd` values. They should be enabled when those behaviors are addressed; no shared redaction workflow exists yet.
+- Python CI still skips pytest and gateway policy tests when their dependencies are unavailable.
 - Add finalized service-specific lint/test guidance once project scripts and dependency installation flows are stable.

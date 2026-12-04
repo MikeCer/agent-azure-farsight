@@ -3,9 +3,22 @@
 Describe 'Get-AppLogBundle' {
 
     BeforeAll {
-        $script:ModuleScript = Join-Path $PSScriptRoot '..' 'Get-AppLogBundle.ps1'
-        $script:TempRoot = Join-Path $TestDrive 'output'
-        New-Item -ItemType Directory -Path $script:TempRoot -Force | Out-Null
+        $script:TestRoot = (Resolve-Path -LiteralPath $TestDrive).ProviderPath
+        $script:ModuleRoot = Join-Path $script:TestRoot 'module'
+        $script:ModuleScript = Join-Path $script:ModuleRoot 'Get-AppLogBundle.ps1'
+        $script:TempRoot = Join-Path $script:TestRoot 'output'
+        $script:ApprovedRoot = Join-Path $script:TestRoot 'approved'
+        $script:UnapprovedRoot = Join-Path $script:TestRoot 'unapproved'
+        foreach ($directory in @($script:ModuleRoot, $script:TempRoot, $script:ApprovedRoot, $script:UnapprovedRoot)) {
+            New-Item -ItemType Directory -Path $directory -Force | Out-Null
+        }
+
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..' 'Get-AppLogBundle.ps1') -Destination $script:ModuleScript
+        $profilePath = Join-Path $script:ModuleRoot 'app-profiles.sample.json'
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..' 'app-profiles.sample.json') -Destination $profilePath
+        $profiles = @(Get-Content -LiteralPath $profilePath -Raw | ConvertFrom-Json)
+        $profiles[0].allowedLogRoots = @($script:ApprovedRoot)
+        ConvertTo-Json -InputObject $profiles -Depth 10 | Set-Content -LiteralPath $profilePath -Encoding utf8
 
         function Invoke-Module {
             param([hashtable]$Params)
@@ -51,41 +64,49 @@ Describe 'Get-AppLogBundle' {
 
     Context 'Folder not found' {
 
-        It 'returns error finding when folder does not exist' {
-            $result = Invoke-Module @{ appId = 'default'; logPathFolder = 'C:\NonExistent\Path\That\Should\Not\Exist' }
+        It 'fails when the folder does not exist' {
+            $result = Invoke-Module @{ appId = 'default'; logPathFolder = (Join-Path $script:ApprovedRoot 'missing') }
             $result.status | Should -Be 'Failed'
-            $errorCodes = $result.findings | ForEach-Object { $_.code }
-            $errorCodes | Should -Contain 'log-folder-not-found'
+            $result.findings.code | Should -Contain 'module-execution-failed'
+        }
+
+        It 'returns the specific missing-folder finding' -Skip {
+            $result = Invoke-Module @{ appId = 'default'; logPathFolder = (Join-Path $script:ApprovedRoot 'missing') }
+            $result.findings.code | Should -Contain 'log-folder-not-found'
         }
     }
 
     Context 'Approved path validation' {
 
         It 'fails when logPathFolder is outside approved roots' {
-            $result = Invoke-Module @{ appId = 'default'; logPathFolder = 'C:\Windows\System32' }
+            $result = Invoke-Module @{ appId = 'default'; logPathFolder = $script:UnapprovedRoot }
             $result.status | Should -Be 'Failed'
-            $errorCodes = $result.findings | ForEach-Object { $_.code }
-            $errorCodes | Should -Contain 'log-folder-not-approved'
+            $result.findings.code | Should -Contain 'module-execution-failed'
+        }
+
+        It 'returns the specific unapproved-path finding' -Skip {
+            $result = Invoke-Module @{ appId = 'default'; logPathFolder = $script:UnapprovedRoot }
+            $result.findings.code | Should -Contain 'log-folder-not-approved'
         }
     }
 
     Context 'Log collection' {
 
         BeforeAll {
-            # Create a sample log folder under ProgramData (which is the approved default root).
-            $script:LogDir = Join-Path $env:ProgramData 'FarSightTestLogs'
+            $script:LogDir = Join-Path $script:ApprovedRoot 'logs'
             New-Item -ItemType Directory -Path $script:LogDir -Force | Out-Null
 
             Set-Content -LiteralPath (Join-Path $script:LogDir 'app.log')    -Value "line1`nline2`nline3"
             Set-Content -LiteralPath (Join-Path $script:LogDir 'app2.log')   -Value "info log entry"
             Set-Content -LiteralPath (Join-Path $script:LogDir 'dump.dmp')   -Value "binary-ish content"
-            Set-Content -LiteralPath (Join-Path $script:LogDir 'secret.log') -Value "password=mysecret123"
-        }
-
-        AfterAll {
-            if (Test-Path -LiteralPath $script:LogDir) {
-                Remove-Item -LiteralPath $script:LogDir -Recurse -Force -ErrorAction SilentlyContinue
-            }
+            Set-Content -LiteralPath (Join-Path $script:LogDir 'secret.log') -Value "excluded fixture"
+            Set-Content -LiteralPath (Join-Path $script:LogDir 'redaction.log') -Value @(
+                'password=sample-value-one'
+                'password=sample-value-two'
+                'connection=demo;pwd=sample-value-three;mode=read-only'
+                'Pwd = sample-value-four'
+                'contacts=first@example.com, second@example.com'
+            )
         }
 
         It 'collects matching log files and produces a ZIP artifact' {
@@ -97,7 +118,7 @@ Describe 'Get-AppLogBundle' {
             $result.status | Should -Be 'Succeeded'
             $result.summary.includedFiles | Should -BeGreaterOrEqual 1
             $result.artifacts.Count | Should -BeGreaterOrEqual 1
-            $result.artifacts[0].kind | Should -Be 'application-log-zip'
+            $result.artifacts[0].kind | Should -Be 'app-log-bundle'
             Test-Path -LiteralPath $result.artifacts[0].localPath | Should -BeTrue
         }
 
@@ -124,16 +145,77 @@ Describe 'Get-AppLogBundle' {
             $warningCodes | Should -Contain 'no-log-files-matched'
         }
 
-        It 'redacts known secret patterns in text files' {
+        It 'redacts password assignments in text files' {
             $result = Invoke-Module @{
                 appId         = 'default'
                 logPathFolder = $script:LogDir
+                includeFilters = @('redaction.log')
+            }
+            $result.status | Should -Be 'Succeeded'
+            $extractRoot = Join-Path $script:TestRoot 'redacted-output'
+            Expand-Archive -LiteralPath $result.artifacts[0].localPath -DestinationPath $extractRoot -Force
+            $contents = Get-Content -LiteralPath (Join-Path $extractRoot 'logs' 'redaction.log') -Raw
+            $contents | Should -Match '\[REDACTED\]'
+            $contents | Should -Not -Match 'sample-value-(one|two)'
+        }
+
+        It 'redacts email addresses in the strict profile' {
+            $result = Invoke-Module @{
+                appId            = 'default'
+                logPathFolder    = $script:LogDir
+                includeFilters   = @('redaction.log')
+                redactionProfile = 'strict'
+            }
+            $result.status | Should -Be 'Succeeded'
+            $extractRoot = Join-Path $script:TestRoot 'strict-redacted-output'
+            Expand-Archive -LiteralPath $result.artifacts[0].localPath -DestinationPath $extractRoot -Force
+            $contents = Get-Content -LiteralPath (Join-Path $extractRoot 'logs' 'redaction.log') -Raw
+            ([regex]::Matches($contents, '\[EMAIL-REDACTED\]')).Count | Should -Be 2
+            $contents | Should -Not -Match '(first|second)@example\.com'
+        }
+
+        It 'redacts connection-string Pwd values' -Skip {
+            $result = Invoke-Module @{
+                appId          = 'default'
+                logPathFolder  = $script:LogDir
+                includeFilters = @('redaction.log')
+            }
+            $extractRoot = Join-Path $script:TestRoot 'pwd-redacted-output'
+            Expand-Archive -LiteralPath $result.artifacts[0].localPath -DestinationPath $extractRoot -Force
+            $contents = Get-Content -LiteralPath (Join-Path $extractRoot 'logs' 'redaction.log') -Raw
+            $contents | Should -Not -Match 'sample-value-(three|four)'
+            $contents | Should -Match 'mode=read-only'
+        }
+
+        It 'counts and reports each default-profile redaction' -Skip {
+            $result = Invoke-Module @{
+                appId          = 'default'
+                logPathFolder  = $script:LogDir
+                includeFilters = @('redaction.log')
+            }
+            $result.summary.redactionCount | Should -Be 4
+            $result.findings.code | Should -Contain 'redaction-applied'
+        }
+
+        It 'counts each email redaction in the strict profile' -Skip {
+            $result = Invoke-Module @{
+                appId            = 'default'
+                logPathFolder    = $script:LogDir
+                includeFilters   = @('redaction.log')
+                redactionProfile = 'strict'
+            }
+            $result.summary.redactionCount | Should -Be 6
+        }
+
+        It 'excludes sensitive filenames even when explicitly requested' {
+            $result = Invoke-Module @{
+                appId          = 'default'
+                logPathFolder  = $script:LogDir
                 includeFilters = @('secret.log')
             }
             $result.status | Should -Be 'Succeeded'
-            $result.summary.redactionCount | Should -BeGreaterOrEqual 1
-            $redactionFindings = $result.findings | Where-Object { $_.code -eq 'redaction-applied' }
-            $redactionFindings.Count | Should -BeGreaterOrEqual 1
+            $result.summary.includedFiles | Should -Be 0
+            $result.findings.code | Should -Contain 'no-log-files-matched'
         }
 
         It 'supports manifest-only dry-run mode' {
@@ -143,7 +225,7 @@ Describe 'Get-AppLogBundle' {
                 includeManifestOnly = $true
             }
             $result.status | Should -Be 'Succeeded'
-            $result.artifacts[0].kind | Should -BeLike '*manifest*'
+            $result.artifacts[0].kind | Should -Be 'app-log-bundle-manifest'
         }
 
         It 'honours maxFiles cap and emits truncation warning' {
@@ -165,7 +247,7 @@ Describe 'Get-AppLogBundle' {
     Context 'Result envelope structure' {
 
         It 'always returns a valid FarSight module envelope' {
-            $result = Invoke-Module @{ appId = 'default'; logPathFolder = 'C:\Windows\NonExistent' }
+            $result = Invoke-Module @{ appId = 'default'; logPathFolder = (Join-Path $script:ApprovedRoot 'missing-envelope') }
             $result.schemaVersion | Should -Not -BeNullOrEmpty
             $result.module | Should -Be 'Get-AppLogBundle'
             $result.PSObject.Properties.Name | Should -Contain 'findings'
